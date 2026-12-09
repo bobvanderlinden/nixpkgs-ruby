@@ -1055,6 +1055,10 @@
     "3.3.14": {
       "url": "https://cache.ruby-lang.org/pub/ruby/3.3/ruby-3.3.14.tar.gz",
       "sha256": "d0438ee291b0cacaf97c7a71df4c939d7f3265c8c2d1b8ffe27311f71fc680b0"
+    },
+    "4.1.0-preview2": {
+      "url": "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz",
+      "sha256": "1a7e6b5f74dd41f4ead4b7a5834a7bd824dbb9dccc44c209a94d890872eece4c"
     }
   },
   "aliases": {
