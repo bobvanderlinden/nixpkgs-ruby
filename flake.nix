@@ -334,27 +334,26 @@
             value = checkDrv;
           }) (lib.removeAttrs batchChecks [ "all" ])
         ) checkBatches;
-        ghaMatrixEntries =
-          (builtins.map (group: {
-            os = "ubuntu-latest";
-            system = "x86_64-linux";
-            inherit group;
-          }) (builtins.attrNames self.checkBatches.x86_64-linux))
-          ++ (builtins.map (group: {
-            os = "macos-latest";
-            system = "aarch64-darwin";
-            inherit group;
-          }) (builtins.attrNames self.checkBatches.aarch64-darwin));
+        mkGhaMatrixEntries =
+          os: system:
+          builtins.map (group: {
+            inherit os system group;
+          }) (builtins.attrNames self.checkBatches.${system});
+        ghaMatrixLinux = mkGhaMatrixEntries "ubuntu-latest" "x86_64-linux";
+        ghaMatrixDarwin = mkGhaMatrixEntries "macos-latest" "aarch64-darwin";
         ghaPrepareMatrix = pkgs.writeShellApplication {
           name = "gha-prepare-matrix";
           text = ''
-            matrix=${lib.escapeShellArg (builtins.toJSON ghaMatrixEntries)}
+            output=${lib.escapeShellArg ''
+              matrix-linux=${builtins.toJSON ghaMatrixLinux}
+              matrix-darwin=${builtins.toJSON ghaMatrixDarwin}
+            ''}
 
             if [ -n "''${GITHUB_OUTPUT:-}" ]; then
-              printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+              printf '%s' "$output" >> "$GITHUB_OUTPUT"
             else
               printf 'warning: GITHUB_OUTPUT is not set; writing matrix to stdout\n' >&2
-              printf 'matrix=%s\n' "$matrix"
+              printf '%s' "$output"
             fi
           '';
         };
