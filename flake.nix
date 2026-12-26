@@ -334,17 +334,13 @@
             value = checkDrv;
           }) (lib.removeAttrs batchChecks [ "all" ])
         ) checkBatches;
-        ghaMatrixEntries =
-          (builtins.map (group: {
-            os = "ubuntu-latest";
-            system = "x86_64-linux";
-            inherit group;
-          }) (builtins.attrNames self.checkBatches.x86_64-linux))
-          ++ (builtins.map (group: {
-            os = "macos-latest";
-            system = "aarch64-darwin";
-            inherit group;
-          }) (builtins.attrNames self.checkBatches.aarch64-darwin));
+        # Only Linux is spread over a matrix. macOS runners are scarce, so CI
+        # builds all aarch64-darwin batches in a single job.
+        ghaMatrixEntries = builtins.map (group: {
+          os = "ubuntu-latest";
+          system = "x86_64-linux";
+          inherit group;
+        }) (builtins.attrNames self.checkBatches.x86_64-linux);
         ghaPrepareMatrix = pkgs.writeShellApplication {
           name = "gha-prepare-matrix";
           text = ''

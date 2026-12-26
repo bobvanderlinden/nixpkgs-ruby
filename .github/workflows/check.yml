@@ -36,7 +36,7 @@ jobs:
         name: Generate build matrix
         run: nix run .#gha-prepare-matrix
 
-  build:
+  build-linux:
     needs:
       - eval
       - prepare-matrix
@@ -58,20 +58,58 @@ jobs:
           installable='.#checkBatches.${{ matrix.system }}."${{ matrix.group }}".all'
           nix build --print-build-logs --keep-going "$installable"
 
+  # macOS arm64 runners are scarce: GitHub cancels jobs that cannot get one in
+  # time ("The job was not acquired by Runner"). Build everything in one job, so
+  # that only a single runner is needed.
+  build-darwin:
+    needs:
+      - eval
+    runs-on: macos-latest
+    steps:
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+      - uses: cachix/cachix-action@v18
+        with:
+          name: nixpkgs-ruby
+          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+      - uses: actions/checkout@v7
+      - name: nix build all check batches
+        run: |
+          groups=$(nix eval --json .#checkBatches.aarch64-darwin --apply builtins.attrNames | jq -r '.[]')
+          test -n "$groups"
+          failed=
+          for group in $groups; do
+            echo "::group::$group"
+            result=ok
+            nix build --no-link --print-build-logs --keep-going ".#checkBatches.aarch64-darwin.\"$group\".all" || result=failed
+            echo "::endgroup::"
+            if [ "$result" = failed ]; then
+              echo "::error::$group failed"
+              failed="$failed $group"
+            fi
+          done
+          if [ -n "$failed" ]; then
+            echo "Failed:$failed"
+            exit 1
+          fi
+
   all_checks:
     if: ${{ always() }}
     needs:
       - eval
       - prepare-matrix
-      - build
+      - build-linux
+      - build-darwin
     runs-on: ubuntu-latest
     steps:
       - name: Require successful checks
         env:
           EVAL_RESULT: ${{ needs.eval.result }}
           PREPARE_MATRIX_RESULT: ${{ needs.prepare-matrix.result }}
-          BUILD_RESULT: ${{ needs.build.result }}
+          BUILD_LINUX_RESULT: ${{ needs.build-linux.result }}
+          BUILD_DARWIN_RESULT: ${{ needs.build-darwin.result }}
         run: |
           test "$EVAL_RESULT" = success
           test "$PREPARE_MATRIX_RESULT" = success
-          test "$BUILD_RESULT" = success
+          test "$BUILD_LINUX_RESULT" = success
+          test "$BUILD_DARWIN_RESULT" = success
