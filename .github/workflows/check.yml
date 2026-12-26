@@ -27,8 +27,7 @@ jobs:
   prepare-matrix:
     runs-on: ubuntu-latest
     outputs:
-      matrix-linux: ${{ steps.matrix.outputs.matrix-linux }}
-      matrix-darwin: ${{ steps.matrix.outputs.matrix-darwin }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7
       - name: Install Nix
@@ -44,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJson(needs.prepare-matrix.outputs.matrix-linux) }}
+        include: ${{ fromJson(needs.prepare-matrix.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - name: Install Nix
@@ -59,18 +58,13 @@ jobs:
           installable='.#checkBatches.${{ matrix.system }}."${{ matrix.group }}".all'
           nix build --print-build-logs --keep-going "$installable"
 
+  # macOS arm64 runners are scarce: GitHub cancels jobs that cannot get one in
+  # time ("The job was not acquired by Runner"). Build everything in one job, so
+  # that only a single runner is needed.
   build-darwin:
     needs:
       - eval
-      - prepare-matrix
-    strategy:
-      fail-fast: false
-      # macOS arm64 runners are scarce; queueing too many jobs at once makes
-      # GitHub cancel them with "The job was not acquired by Runner".
-      max-parallel: 4
-      matrix:
-        include: ${{ fromJson(needs.prepare-matrix.outputs.matrix-darwin) }}
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     steps:
       - name: Install Nix
         uses: cachix/install-nix-action@v32
@@ -79,10 +73,25 @@ jobs:
           name: nixpkgs-ruby
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
       - uses: actions/checkout@v7
-      - name: nix build check batch
+      - name: nix build all check batches
         run: |
-          installable='.#checkBatches.${{ matrix.system }}."${{ matrix.group }}".all'
-          nix build --print-build-logs --keep-going "$installable"
+          groups=$(nix eval --json .#checkBatches.aarch64-darwin --apply builtins.attrNames | jq -r '.[]')
+          test -n "$groups"
+          failed=
+          for group in $groups; do
+            echo "::group::$group"
+            result=ok
+            nix build --no-link --print-build-logs --keep-going ".#checkBatches.aarch64-darwin.\"$group\".all" || result=failed
+            echo "::endgroup::"
+            if [ "$result" = failed ]; then
+              echo "::error::$group failed"
+              failed="$failed $group"
+            fi
+          done
+          if [ -n "$failed" ]; then
+            echo "Failed:$failed"
+            exit 1
+          fi
 
   all_checks:
     if: ${{ always() }}

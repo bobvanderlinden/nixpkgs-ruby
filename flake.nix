@@ -334,26 +334,23 @@
             value = checkDrv;
           }) (lib.removeAttrs batchChecks [ "all" ])
         ) checkBatches;
-        mkGhaMatrixEntries =
-          os: system:
-          builtins.map (group: {
-            inherit os system group;
-          }) (builtins.attrNames self.checkBatches.${system});
-        ghaMatrixLinux = mkGhaMatrixEntries "ubuntu-latest" "x86_64-linux";
-        ghaMatrixDarwin = mkGhaMatrixEntries "macos-latest" "aarch64-darwin";
+        # Only Linux is spread over a matrix. macOS runners are scarce, so CI
+        # builds all aarch64-darwin batches in a single job.
+        ghaMatrixEntries = builtins.map (group: {
+          os = "ubuntu-latest";
+          system = "x86_64-linux";
+          inherit group;
+        }) (builtins.attrNames self.checkBatches.x86_64-linux);
         ghaPrepareMatrix = pkgs.writeShellApplication {
           name = "gha-prepare-matrix";
           text = ''
-            output=${lib.escapeShellArg ''
-              matrix-linux=${builtins.toJSON ghaMatrixLinux}
-              matrix-darwin=${builtins.toJSON ghaMatrixDarwin}
-            ''}
+            matrix=${lib.escapeShellArg (builtins.toJSON ghaMatrixEntries)}
 
             if [ -n "''${GITHUB_OUTPUT:-}" ]; then
-              printf '%s' "$output" >> "$GITHUB_OUTPUT"
+              printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
             else
               printf 'warning: GITHUB_OUTPUT is not set; writing matrix to stdout\n' >&2
-              printf '%s' "$output"
+              printf 'matrix=%s\n' "$matrix"
             fi
           '';
         };
