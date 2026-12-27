@@ -175,8 +175,9 @@ let
       # we need to set a compiler that is different from the build one.
       sed -i 's/CONFIG\["CC"\] = "\(.*\)"/CONFIG["CC"] = if ENV["CC"].nil? || ENV["CC"].empty? then "\1" else ENV["CC"] end/'  "$rbConfig"
 
-      # Remove unnecessary external intermediate files created by gems
-      extMakefiles=$(find $out/${self.passthru.gemPath} -name Makefile)
+      # Remove unnecessary external intermediate files created by gems.
+      # Only look in ext/, as gems can ship their own Makefile (e.g. prism).
+      extMakefiles=$(find $out/${self.passthru.gemPath} -path '*/ext/*' -name Makefile)
       for makefile in $extMakefiles; do
         make -C "$(dirname "$makefile")" distclean
       done
