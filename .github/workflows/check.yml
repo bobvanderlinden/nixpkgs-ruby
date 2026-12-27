@@ -59,11 +59,16 @@ jobs:
           nix build --print-build-logs --keep-going "$installable"
 
   # macOS arm64 runners are scarce: GitHub cancels jobs that cannot get one in
-  # time ("The job was not acquired by Runner"). Build everything in one job, so
-  # that only a single runner is needed.
+  # time ("The job was not acquired by Runner"), so do not use a job per batch.
+  # A single job cannot rebuild everything within the 6 hour job limit either.
+  # Spread the batches over a few shards instead.
   build-darwin:
     needs:
       - eval
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: macos-latest
     steps:
       - name: Install Nix
@@ -73,9 +78,15 @@ jobs:
           name: nixpkgs-ruby
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
       - uses: actions/checkout@v7
-      - name: nix build all check batches
+      - name: nix build check batches of this shard
+        env:
+          SHARD_INDEX: ${{ strategy.job-index }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
         run: |
-          groups=$(nix eval --json .#checkBatches.aarch64-darwin --apply builtins.attrNames | jq -r '.[]')
+          # Deal the batches out in turn, so that each shard gets a mix of Ruby versions.
+          groups=$(nix eval --json .#checkBatches.aarch64-darwin --apply builtins.attrNames |
+            jq -r --argjson index "$SHARD_INDEX" --argjson total "$SHARD_TOTAL" \
+              'to_entries[] | select(.key % $total == $index) | .value')
           test -n "$groups"
           failed=
           for group in $groups; do

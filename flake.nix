@@ -334,8 +334,8 @@
             value = checkDrv;
           }) (lib.removeAttrs batchChecks [ "all" ])
         ) checkBatches;
-        # Only Linux is spread over a matrix. macOS runners are scarce, so CI
-        # builds all aarch64-darwin batches in a single job.
+        # Only Linux gets a job per batch. macOS runners are scarce, so CI
+        # spreads the aarch64-darwin batches over a few shards.
         ghaMatrixEntries = builtins.map (group: {
           os = "ubuntu-latest";
           system = "x86_64-linux";
