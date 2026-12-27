@@ -61,12 +61,14 @@ jobs:
   # macOS arm64 runners are scarce: GitHub cancels jobs that cannot get one in
   # time ("The job was not acquired by Runner"), so do not use a job per batch.
   # A single job cannot rebuild everything within the 6 hour job limit either.
-  # Spread the batches over a few shards instead.
+  # Spread the batches over a few shards instead, and build one shard at a time,
+  # so that only a single runner is needed at any moment.
   build-darwin:
     needs:
       - eval
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: macos-latest

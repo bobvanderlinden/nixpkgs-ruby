@@ -335,7 +335,7 @@
           }) (lib.removeAttrs batchChecks [ "all" ])
         ) checkBatches;
         # Only Linux gets a job per batch. macOS runners are scarce, so CI
-        # spreads the aarch64-darwin batches over a few shards.
+        # spreads the aarch64-darwin batches over a few shards, built in turn.
         ghaMatrixEntries = builtins.map (group: {
           os = "ubuntu-latest";
           system = "x86_64-linux";
